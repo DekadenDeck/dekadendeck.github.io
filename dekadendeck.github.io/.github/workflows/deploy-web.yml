@@ -1,0 +1,40 @@
+name: Web deployen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+        env: { VITE_PUBLIC_URL: 'https://dekadendeck.github.io' }
+      - name: Ausgabe prüfen
+        run: |
+          test -f dist/index.html
+          test -f dist/404.html
+          test -f dist/id/index.html
+          node -e "const fs=require('fs');for(const d of JSON.parse(fs.readFileSync('dist/decks/index.json')))JSON.parse(fs.readFileSync('dist/decks/'+d.file))"
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
